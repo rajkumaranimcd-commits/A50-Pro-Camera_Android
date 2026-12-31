@@ -1,0 +1,286 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate Android project
+        run: |
+          mkdir -p app/src/main/assets \
+                   app/src/main/java/com/a50pro/camera \
+                   app/src/main/res/values \
+                   app/src/main/res/drawable
+
+          HTML_FILE=$(find . -maxdepth 5 -type f \( -name "index.html" -o -name "a50_pro_ai_camera.html" -o -name "*.html" \) -not -path "./.git/*" | head -n 1)
+          if [ -z "$HTML_FILE" ]; then
+            echo "ERROR: No HTML file found in repository! Please upload index.html or a50_pro_ai_camera.html."
+            exit 1
+          fi
+          echo "Using HTML file: $HTML_FILE"
+          cp -f "$HTML_FILE" app/src/main/assets/index.html
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "A50ProAICamera"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.a50pro.camera"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.a50pro.camera"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0.0"
+              }
+              buildTypes {
+                  release { isMinifyEnabled = false }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("androidx.webkit:webkit:1.11.0")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+              <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:icon="@drawable/ic_camera_launcher"
+                  android:roundIcon="@drawable/ic_camera_launcher"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.A50ProCamera"
+                  android:usesCleartextTraffic="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:screenOrientation="portrait">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">A50 Pro AI Camera</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/themes.xml
+          <resources>
+              <style name="Theme.A50ProCamera" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="android:statusBarColor">#08090C</item>
+                  <item name="android:navigationBarColor">#08090C</item>
+                  <item name="android:windowBackground">#08090C</item>
+              </style>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_camera_launcher.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#111520" android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#4F8CFF" android:pathData="M54,28a26,26 0 1,0 0,52a26,26 0 1,0 0,-52z" />
+              <path android:fillColor="#08090C" android:pathData="M54,36a18,18 0 1,0 0,36a18,18 0 1,0 0,-36z" />
+              <path android:fillColor="#F5B942" android:pathData="M54,44a10,10 0 1,0 0,20a10,10 0 1,0 0,-20z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/a50pro/camera/MainActivity.kt
+          package com.a50pro.camera
+
+          import android.Manifest
+          import android.annotation.SuppressLint
+          import android.app.Activity
+          import android.content.ContentValues
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Environment
+          import android.provider.MediaStore
+          import android.util.Base64
+          import android.webkit.*
+          import android.widget.Toast
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
+
+          class MainActivity : AppCompatActivity() {
+              private lateinit var webView: WebView
+              private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+              private var pendingWebPermissionRequest: PermissionRequest? = null
+
+              private val permLauncher =
+                  registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+                      val ok = results[Manifest.permission.CAMERA] == true ||
+                          ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                      pendingWebPermissionRequest?.let { if (ok) it.grant(it.resources) else it.deny(); pendingWebPermissionRequest = null }
+                  }
+
+              private val fileLauncher =
+                  registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+                      val uris = if (res.resultCode == Activity.RESULT_OK)
+                          WebChromeClient.FileChooserParams.parseResult(res.resultCode, res.data) else null
+                      fileUploadCallback?.onReceiveValue(uris)
+                      fileUploadCallback = null
+                  }
+
+              @SuppressLint("SetJavaScriptEnabled")
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  webView = WebView(this)
+                  setContentView(webView)
+
+                  val perms = mutableListOf(Manifest.permission.CAMERA)
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) perms.add(Manifest.permission.READ_MEDIA_IMAGES)
+                  else perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                  val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+                  if (missing.isNotEmpty()) permLauncher.launch(missing.toTypedArray())
+
+                  webView.settings.apply {
+                      javaScriptEnabled = true
+                      domStorageEnabled = true
+                      databaseEnabled = true
+                      allowFileAccess = true
+                      allowContentAccess = true
+                      mediaPlaybackRequiresUserGesture = false
+                      mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                  }
+                  webView.webViewClient = WebViewClient()
+                  webView.webChromeClient = object : WebChromeClient() {
+                      override fun onPermissionRequest(request: PermissionRequest) {
+                          runOnUiThread {
+                              if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+                                  request.grant(request.resources)
+                              else {
+                                  pendingWebPermissionRequest = request
+                                  permLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                              }
+                          }
+                      }
+                      override fun onShowFileChooser(v: WebView?, cb: ValueCallback<Array<Uri>>?, p: FileChooserParams?): Boolean {
+                          fileUploadCallback?.onReceiveValue(null)
+                          fileUploadCallback = cb
+                          val i = Intent(Intent.ACTION_GET_CONTENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*" }
+                          fileLauncher.launch(Intent.createChooser(i, "Select Photo"))
+                          return true
+                      }
+                  }
+                  webView.setDownloadListener { url, _, _, mime, _ ->
+                      if (url.startsWith("data:image/")) saveDataUrl(url, mime ?: "image/jpeg")
+                  }
+                  webView.loadUrl("file:///android_asset/index.html")
+              }
+
+              private fun saveDataUrl(dataUrl: String, mime: String) {
+                  try {
+                      val bytes = Base64.decode(dataUrl.substringAfter(","), Base64.DEFAULT)
+                      val ext = if (mime.contains("png")) "png" else "jpg"
+                      val name = "GalaxyA50_ProAI_${System.currentTimeMillis()}.$ext"
+                      val cv = ContentValues().apply {
+                          put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                          put(MediaStore.Images.Media.MIME_TYPE, mime)
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                              put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/A50ProAI")
+                      }
+                      contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)?.let { uri ->
+                          contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                          Toast.makeText(this, "Saved: Pictures/A50ProAI/$name", Toast.LENGTH_LONG).show()
+                      }
+                  } catch (e: Exception) {
+                      Toast.makeText(this, "Save failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                  }
+              }
+
+              @Deprecated("Deprecated in Java")
+              override fun onBackPressed() {
+                  if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+              }
+          }
+          EOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: A50ProAICamera-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
