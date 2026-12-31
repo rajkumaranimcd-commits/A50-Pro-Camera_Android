@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Galaxy A50 Pro AI Camera — Gemini Studio</title>
+<style>
+  :root {
+    --bg: #08090c;
+    --surface: #12151c;
+    --surface-2: #1a1f29;
+    --border: rgba(255,255,255,0.09);
+    --text: #f3f5f8;
+    --muted: #98a2b3;
+    --accent: #f5b942;
+    --accent-2: #4f8cff;
+    --gemini: linear-gradient(135deg, #4f8cff 0%, #9b72f2 55%, #f28b82 100%);
+    --danger: #ef4444;
+    --ok: #22c55e;
+    --radius: 14px;
+    --font: "Inter", -apple-system, BlinkMacSystemFont, "Noto Sans Malayalam", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font);
+    height: 100%; overflow-x: hidden;
+  }
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+  button, input, select { font-family: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: transparent; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; gap: 10px;
+    background: rgba(12,14,19,0.92); backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 40;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand-dot {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: var(--gemini); display: grid; place-items: center;
+    box-shadow: 0 4px 16px rgba(79,140,255,0.35); flex-shrink: 0;
+  }
+  .brand-title { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; }
+  .brand-sub { font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .top-actions { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 10px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text); transition: 0.16s ease;
+  }
+  .icon-btn:hover { background: #232a38; }
+  .icon-btn.active { border-color: var(--accent); color: var(--accent); }
+  .ai-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: rgba(79,140,255,0.14); border: 1px solid rgba(155,114,242,0.45);
+    color: #c8d8ff; white-space: nowrap;
+  }
+  .ai-badge.connected { background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.5); color: #86efac; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .ai-badge.connected .status-dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 4px; padding: 6px 12px;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 10px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    color: var(--muted); transition: 0.16s ease;
+  }
+  .tab.active { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+
+  /* Main layout */
+  .view { display: none; flex: 1; flex-direction: column; width: 100%; max-width: 1180px; margin: 0 auto; padding: 12px; gap: 12px; }
+  .view.active { display: flex; }
+
+  /* Camera View */
+  .cam-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 900px) {
+    .cam-grid { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.9fr); align-items: start; }
+  }
+  .viewfinder-shell {
+    position: relative; background: #000; border-radius: 18px;
+    overflow: hidden; border: 1px solid var(--border);
+    aspect-ratio: 4 / 3; max-height: 68vh; width: 100%;
+    box-shadow: 0 18px 48px rgba(0,0,0,0.55);
+  }
+  @media (max-width: 600px) {
+    .viewfinder-shell { aspect-ratio: 3 / 4; max-height: 58vh; }
+  }
+  #liveVideo, #previewCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  }
+  #liveVideo { display: none; }
+  .grid-overlay {
+    position: absolute; inset: 0; pointer-events: none; z-index: 6;
+    display: none;
+  }
+  .grid-overlay.show { display: block; }
+  .grid-overlay.thirds {
+    background-image:
+      linear-gradient(to right, transparent 33.2%, rgba(255,255,255,0.28) 33.3%, transparent 33.5%, transparent 66.5%, rgba(255,255,255,0.28) 66.6%, transparent 66.8%),
+      linear-gradient(to bottom, transparent 33.2%, rgba(255,255,255,0.28) 33.3%, transparent 33.5%, transparent 66.5%, rgba(255,255,255,0.28) 66.6%, transparent 66.8%);
+  }
+  .grid-overlay.horizon::after {
+    content: ""; position: absolute; left: 22%; right: 22%; top: 50%;
+    height: 1px; background: rgba(245,185,66,0.75);
+    box-shadow: 0 0 8px rgba(245,185,66,0.5);
+  }
+  .hud-top {
+    position: absolute; top: 10px; left: 10px; right: 10px; z-index: 10;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    pointer-events: none;
+  }
+  .hud-pill {
+    pointer-events: auto;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: rgba(8,9,12,0.68); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.14); color: #f1f5f9;
+  }
+  #histCanvas {
+    width: 96px; height: 42px; border-radius: 8px;
+    background: rgba(8,9,12,0.65); border: 1px solid rgba(255,255,255,0.14);
+    backdrop-filter: blur(8px);
+  }
+  .focus-ring {
+    position: absolute; width: 66px; height: 66px; border: 2px solid var(--accent);
+    border-radius: 10px; pointer-events: none; z-index: 9;
+    transform: translate(-50%, -50%) scale(1.2); opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.45);
+  }
+  .focus-ring.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .timer-overlay {
+    position: absolute; inset: 0; z-index: 15; display: none;
+    place-items: center; font-size: 72px; font-weight: 800; color: #fff;
+    background: rgba(0,0,0,0.35); text-shadow: 0 8px 24px rgba(0,0,0,0.8);
+  }
+  .timer-overlay.show { display: grid; }
+  .flash-overlay {
+    position: absolute; inset: 0; background: #fff; opacity: 0;
+    pointer-events: none; z-index: 20; transition: opacity 0.14s ease;
+  }
+  .flash-overlay.pop { opacity: 0.85; }
+
+  /* Lens switcher inside bottom of viewfinder */
+  .lens-bar {
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    z-index: 11; display: flex; align-items: center; gap: 6px;
+    padding: 5px; border-radius: 999px;
+    background: rgba(10,12,16,0.72); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .lens-btn {
+    padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    color: #d0d5dd; transition: 0.16s ease; white-space: nowrap;
+  }
+  .lens-btn.active { background: var(--accent); color: #111318; }
+
+  /* Shutter row */
+  .shutter-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border); gap: 10px;
+  }
+  .thumb-btn {
+    width: 48px; height: 48px; border-radius: 12px; overflow: hidden;
+    background: var(--surface-2); border: 1px solid var(--border);
+    display: grid; place-items: center; color: var(--muted); flex-shrink: 0;
+  }
+  .thumb-btn img { width: 100%; height: 100%; object-fit: cover; }
+  .shutter-wrap { display: flex; align-items: center; gap: 14px; }
+  .shutter-btn {
+    width: 66px; height: 66px; border-radius: 50%;
+    background: #fff; border: 4px solid rgba(255,255,255,0.32);
+    box-shadow: 0 0 0 3px var(--accent), 0 8px 24px rgba(0,0,0,0.45);
+    transition: transform 0.12s ease;
+  }
+  .shutter-btn:active { transform: scale(0.92); }
+  .mini-action {
+    display: inline-flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 10px; font-weight: 600; color: var(--muted);
+    padding: 6px 8px; border-radius: 10px; transition: 0.15s;
+  }
+  .mini-action:hover { background: var(--surface-2); color: var(--text); }
+  .mini-action.active { color: var(--accent); }
+
+  /* Side panels */
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 13px; display: flex; flex-direction: column; gap: 11px;
+  }
+  .panel-title {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted);
+  }
+  .pro-row { display: flex; flex-direction: column; gap: 4px; }
+  .pro-label { display: flex; justify-content: space-between; font-size: 12px; }
+  .pro-label span:last-child { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+  input[type="range"] {
+    width: 100%; accent-color: var(--accent); cursor: pointer;
+    height: 6px; border-radius: 999px; background: #262c39;
+  }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 6px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border); color: #cbd5e1;
+    transition: 0.15s;
+  }
+  .chip.active { background: rgba(245,185,66,0.16); border-color: var(--accent); color: var(--accent); }
+  .gemini-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 14px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    background: var(--gemini); color: #fff;
+    box-shadow: 0 8px 24px rgba(102,126,234,0.35); transition: transform 0.14s, opacity 0.15s;
+  }
+  .gemini-btn:hover { opacity: 0.94; }
+  .gemini-btn:active { transform: scale(0.98); }
+  .secondary-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+  }
+  .secondary-btn:hover { background: #252c3b; }
+
+  /* Editor View */
+  .editor-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 920px) {
+    .editor-grid { grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.95fr); align-items: start; }
+  }
+  .compare-stage {
+    position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 66vh;
+    background: #060709; border-radius: 18px; overflow: hidden;
+    border: 1px solid var(--border); user-select: none; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .compare-stage canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  }
+  #afterWrap {
+    position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  }
+  #compareDivider {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
+    background: #fff; box-shadow: 0 0 12px rgba(0,0,0,0.85);
+    z-index: 12; pointer-events: none; display: none;
+  }
+  #compareDivider::after {
+    content: "◀ ▶"; position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%); background: rgba(15,18,24,0.9);
+    border: 1.5px solid #fff; color: #fff; border-radius: 999px;
+    font-size: 10px; font-weight: 700; padding: 5px 8px; white-space: nowrap;
+  }
+  .stage-badge {
+    position: absolute; top: 10px; z-index: 14; font-size: 10px; font-weight: 700;
+    padding: 4px 8px; border-radius: 999px; background: rgba(0,0,0,0.68);
+    border: 1px solid rgba(255,255,255,0.16); pointer-events: none;
+  }
+  .stage-badge.left { left: 10px; }
+  .stage-badge.right { right: 10px; }
+  .ai-note {
+    padding: 10px 12px; border-radius: 12px; font-size: 12px; line-height: 1.5;
+    background: rgba(79,140,255,0.1); border: 1px solid rgba(155,114,242,0.35);
+    color: #dbeafe;
+  }
+  .editor-section-tabs { display: flex; gap: 5px; }
+  .ed-tab {
+    flex: 1; padding: 7px 6px; border-radius: 9px; font-size: 11px; font-weight: 700;
+    background: var(--surface-2); color: var(--muted); border: 1px solid transparent;
+  }
+  .ed-tab.active { color: var(--accent); border-color: rgba(245,185,66,0.5); background: rgba(245,185,66,0.1); }
+  .ed-pane { display: none; flex-direction: column; gap: 10px; }
+  .ed-pane.active { display: flex; }
+  .preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .preset-card {
+    padding: 8px 6px; border-radius: 10px; font-size: 11px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border); text-align: center;
+  }
+  .preset-card.active { border-color: var(--accent); color: var(--accent); }
+  .exif-line { font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+  .exif-line span { padding: 3px 7px; border-radius: 6px; background: var(--surface-2); }
+
+  /* Gallery */
+  .gallery-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px;
+  }
+  .gal-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .gal-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: #000; }
+  .gal-meta { padding: 9px; display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
+  .gal-actions { display: flex; gap: 5px; }
+  .gal-actions button {
+    flex: 1; padding: 6px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .gal-actions button:hover { background: #262e3e; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(6px);
+    display: none; place-items: center; z-index: 90; padding: 14px;
+  }
+  .modal-backdrop.show { display: grid; }
+  .modal {
+    width: 100%; max-width: 480px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 18px; padding: 18px;
+    display: flex; flex-direction: column; gap: 12px; max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { margin: 0; font-size: 16px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; font-weight: 600; color: #cbd5e1; }
+  .field input, .field select {
+    padding: 9px 11px; border-radius: 10px; background: var(--bg);
+    border: 1px solid var(--border); font-size: 13px; outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent-2); }
+  .spec-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .spec-table th, .spec-table td {
+    text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border);
+  }
+  .spec-table th { color: var(--muted); font-weight: 600; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(24px);
+    background: #1b2230; border: 1px solid var(--border); color: #fff;
+    padding: 10px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: 0.22s ease; z-index: 120;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.6); max-width: 92vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .spinner {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff;
+    animation: spin 0.7s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-dot" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+    </div>
+    <div>
+      <div class="brand-title">A50 Pro AI Camera</div>
+      <div class="brand-sub">Triple Lens · Gemini Processing · Editor</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="openAiModalBtn" class="ai-badge" type="button" title="Gemini API Settings">
+      <span class="status-dot"></span>
+      <span id="aiBadgeText">Gemini Setup</span>
+    </button>
+    <button id="openSpecsBtn" class="icon-btn" type="button" title="Galaxy A50 Camera Specs">A50 Info</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="camera" type="button">📷 ക്യാമറ (Pro)</button>
+  <button class="tab" data-tab="editor" type="button">✨ എഡിറ്റർ &amp; AI</button>
+  <button class="tab" data-tab="gallery" type="button">🖼️ ഗാലറി (<span id="galCount">0</span>)</button>
+</nav>
+
+<!-- CAMERA VIEW -->
+<section id="view-camera" class="view active">
+  <div class="cam-grid">
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div class="viewfinder-shell" id="viewfinder">
+        <video id="liveVideo" autoplay playsinline muted></video>
+        <canvas id="previewCanvas"></canvas>
+        <div id="gridOverlay" class="grid-overlay thirds horizon show"></div>
+        <div id="focusRing" class="focus-ring"></div>
+        <div id="timerOverlay" class="timer-overlay">3</div>
+        <div id="flashOverlay" class="flash-overlay"></div>
+
+        <div class="hud-top">
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <div class="hud-pill" id="camSourcePill">Demo Scene (Live Camera Off)</div>
+            <div class="hud-pill" id="lensHudPill">1x Main · 25MP f/1.7 · 26mm</div>
+          </div>
+          <canvas id="histCanvas" width="96" height="42" title="Live RGB/Luma Histogram"></canvas>
+        </div>
+
+        <div class="lens-bar" role="group" aria-label="Galaxy A50 Lenses">
+          <button class="lens-btn" data-lens="ultrawide" type="button">0.5× UW</button>
+          <button class="lens-btn active" data-lens="main" type="button">1× Main</button>
+          <button class="lens-btn" data-lens="bokeh" type="button">Bokeh</button>
+          <button class="lens-btn" data-lens="front" type="button">Front</button>
+        </div>
+      </div>
+
+      <div class="shutter-row">
+        <button id="openLastBtn" class="thumb-btn" type="button" title="അവസാന ഫോട്ടോ തുറക്കുക">
+          <span style="font-size:16px;">🖼️</span>
+        </button>
+
+        <div class="shutter-wrap">
+          <button id="timerToggleBtn" class="mini-action" type="button">⏱️ <span id="timerLabel">Off</span></button>
+          <button id="shutterBtn" class="shutter-btn" type="button" aria-label="Capture Photo"></button>
+          <button id="autoAiToggleBtn" class="mini-action active" type="button">✨ <span id="autoAiLabel">Auto AI</span></button>
+        </div>
+
+        <div style="display:flex; gap:4px;">
+          <button id="startLiveCamBtn" class="mini-action" type="button" title="Phone Camera Start ചെയ്യുക">📹 <span>Live</span></button>
+          <label class="mini-action" style="cursor:pointer;" title="ഗാലറിയിൽ നിന്ന് ഫോട്ടോ എടുക്കുക">
+            📁 <span>Upload</span>
+            <input id="uploadInput" type="file" accept="image/*" hidden />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div class="panel-title">
+        <span>Pro Manual Controls (A50 Profile)</span>
+        <button id="resetProBtn" class="chip" type="button" style="padding:3px 8px;font-size:10px;">Reset</button>
+      </div>
+
+      <div class="pro-row">
+        <div class="pro-label"><span>ISO (40 – 1600)</span><span id="valIso">100</span></div>
+        <input id="ctrlIso" type="range" min="40" max="1600" step="20" value="100" />
+      </div>
+      <div class="pro-row">
+        <div class="pro-label"><span>Shutter Speed (Simulated)</span><span id="valShutter">1/125s</span></div>
+        <input id="ctrlShutter" type="range" min="0" max="10" step="1" value="5" />
+      </div>
+      <div class="pro-row">
+        <div class="pro-label"><span>EV Exposure</span><span id="valEv">0.0 EV</span></div>
+        <input id="ctrlEv" type="range" min="-2" max="2" step="0.1" value="0" />
+      </div>
+      <div class="pro-row">
+        <div class="pro-label"><span>White Balance (K)</span><span id="valWb">5500K</span></div>
+        <input id="ctrlWb" type="range" min="2800" max="7500" step="100" value="5500" />
+      </div>
+      <div class="pro-row" id="bokehRow">
+        <div class="pro-label"><span>Depth Blur (5MP Bokeh Sim)</span><span id="valBokeh">0%</span></div>
+        <input id="ctrlBokeh" type="range" min="0" max="100" step="5" value="0" />
+      </div>
+
+      <div class="panel-title" style="margin-top:4px;"><span>Scene &amp; Overlays</span></div>
+      <div class="chip-row">
+        <button class="chip active" id="hdrChip" type="button">HDR Boost</button>
+        <button class="chip active" id="gridChip" type="button">3×3 Grid</button>
+        <button class="chip" id="uwFixChip" type="button">UW Distortion Fix</button>
+        <button class="chip" id="sceneNightBtn" type="button">Night Scene</button>
+      </div>
+
+      <div class="panel-title" style="margin-top:4px;"><span>Gemini Processing Style</span></div>
+      <div class="chip-row" id="camAiStyles">
+        <button class="chip active" data-style="Auto Pro" type="button">Auto Pro</button>
+        <button class="chip" data-style="Night Low Light" type="button">Night Clean</button>
+        <button class="chip" data-style="Portrait Glow" type="button">Portrait</button>
+        <button class="chip" data-style="HDR Landscape" type="button">HDR</button>
+        <button class="chip" data-style="Cinematic Film" type="button">Cinematic</button>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- EDITOR VIEW -->
+<section id="view-editor" class="view">
+  <div class="editor-grid">
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div class="compare-stage" id="compareStage">
+        <canvas id="beforeCanvas"></canvas>
+        <div id="afterWrap"><canvas id="afterCanvas"></canvas></div>
+        <div id="compareDivider"></div>
+        <div class="stage-badge left" id="beforeBadge" style="display:none;">ORIGINAL</div>
+        <div class="stage-badge right" id="afterBadge" style="display:none;">EDITED / AI</div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+        <div class="exif-line" id="exifLine">
+          <span>A50 Main 25MP</span><span>f/1.7</span><span>ISO 100</span>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button id="toggleCompareBtn" class="secondary-btn" type="button">Before/After</button>
+          <button id="downloadBtn" class="secondary-btn" type="button" style="border-color:var(--ok);color:#86efac;">⬇ Save JPEG</button>
+        </div>
+      </div>
+
+      <div id="aiNoteBox" class="ai-note" style="display:none;"></div>
+    </div>
+
+    <aside class="panel">
+      <button id="runGeminiBtn" class="gemini-btn" type="button">
+        <span>✨ Gemini AI വഴി Process ചെയ്യുക</span>
+      </button>
+      <div style="font-size:11px; color:var(--muted); margin-top:-6px;" id="aiModeHint">
+        API Key ചേർത്താൽ യഥാർത്ഥ Gemini വിശകലനം; ഇല്ലെങ്കിൽ Local Auto-Enhance പ്രവർത്തിക്കും.
+      </div>
+
+      <div class="editor-section-tabs">
+        <button class="ed-tab active" data-ed="adjust" type="button">Adjust</button>
+        <button class="ed-tab" data-ed="filters" type="button">Filters</button>
+        <button class="ed-tab" data-ed="crop" type="button">Transform</button>
+      </div>
+
+      <div class="ed-pane active" id="ed-adjust">
+        <div class="pro-row"><div class="pro-label"><span>Exposure</span><span id="evDisp">0</span></div><input data-adj="exposure" type="range" min="-50" max="50" value="0" /></div>
+        <div class="pro-row"><div class="pro-label"><span>Contrast</span><span id="coDisp">0</span></div><input data-adj="contrast" type="range" min="-50" max="50" value="0" /></div>
+        <div class="pro-row"><div class="pro-label"><span>Highlights / Fade</span><span id="hiDisp">0</span></div><input data-adj="highlights" type="range" min="-40" max="40" value="0" /></div>
+        <div class="pro-row"><div class="pro-label"><span>Shadows Lift</span><span id="shDisp">0</span></div><input data-adj="shadows" type="range" min="-40" max="40" value="0" /></div>
+        <div class="pro-row"><div class="pro-label"><span>Saturation</span><span id="saDisp">0</span></div><input data-adj="saturation" type="range" min="-100" max="100" value="0" /></div>
+        <div class="pro-row"><div class="pro-label"><span>Warmth (Temp)</span><span id="waDisp">0</span></div><input data-adj="warmth" type="range" min="-50" max="50" value="0" /></div>
+        <div class="pro-row"><div class="pro-label"><span>Sharpness / Clarity</span><span id="spDisp">0</span></div><input data-adj="sharpness" type="range" min="0" max="100" value="0" /></div>
+        <div class="pro-row"><div class="pro-label"><span>Portrait Bokeh</span><span id="bkDisp">0</span></div><input data-adj="bokeh" type="range" min="0" max="100" value="0" /></div>
+        <div class="pro-row"><div class="pro-label"><span>Vignette</span><span id="vgDisp">0</span></div><input data-adj="vignette" type="range" min="0" max="100" value="0" /></div>
+      </div>
+
+      <div class="ed-pane" id="ed-filters">
+        <div class="preset-grid" id="filterGrid">
+          <button class="preset-card active" data-filter="original" type="button">Original</button>
+          <button class="preset-card" data-filter="vivid" type="button">Vivid</button>
+          <button class="preset-card" data-filter="golden" type="button">Golden</button>
+          <button class="preset-card" data-filter="cinematic" type="button">Cinema</button>
+          <button class="preset-card" data-filter="portrait" type="button">Portrait</button>
+          <button class="preset-card" data-filter="nightclean" type="button">Night Fix</button>
+          <button class="preset-card" data-filter="fuji" type="button">Classic</button>
+          <button class="preset-card" data-filter="noir" type="button">B&amp;W Noir</button>
+        </div>
+      </div>
+
+      <div class="ed-pane" id="ed-crop">
+        <div class="panel-title"><span>Rotate &amp; Flip</span></div>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+          <button id="rotLeftBtn" class="secondary-btn" type="button">↺ 90° L</button>
+          <button id="rotRightBtn" class="secondary-btn" type="button">↻ 90° R</button>
+          <button id="flipHBtn" class="secondary-btn" type="button">⇄ Flip</button>
+        </div>
+        <div class="panel-title" style="margin-top:6px;"><span>Aspect Ratio Crop</span></div>
+        <div class="chip-row" id="aspectChips">
+          <button class="chip active" data-ratio="orig" type="button">Original</button>
+          <button class="chip" data-ratio="1:1" type="button">1:1</button>
+          <button class="chip" data-ratio="4:3" type="button">4:3</button>
+          <button class="chip" data-ratio="16:9" type="button">16:9</button>
+          <button class="chip" data-ratio="9:16" type="button">9:16</button>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:6px; padding-top:4px; border-top:1px solid var(--border);">
+        <button id="edResetBtn" class="secondary-btn" type="button" style="flex:1;">Reset All</button>
+        <button id="saveToGalBtn" class="secondary-btn" type="button" style="flex:1;border-color:var(--accent);color:var(--accent);">+ Save Copy</button>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- GALLERY VIEW -->
+<section id="view-gallery" class="view">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <div style="font-size:14px; font-weight:700;">Captured &amp; Edited Photos</div>
+    <label class="secondary-btn" style="cursor:pointer;">
+      + Upload Photo
+      <input id="galUploadInput" type="file" accept="image/*" hidden />
+    </label>
+  </div>
+  <div id="galleryGrid" class="gallery-grid"></div>
+</section>
+
+<!-- GEMINI API MODAL -->
+<div class="modal-backdrop" id="aiModal">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>✨ Gemini AI Connection</h3>
+      <button id="closeAiModal" class="icon-btn" type="button">✕</button>
+    </div>
+    <p style="margin:0; font-size:12px; color:var(--muted); line-height:1.5;">
+      നിങ്ങളുടെ Google AI Studio Gemini API Key ഇവിടെ നൽകിയാൽ ക്യാപ്ചർ ചെയ്യുന്ന ഫോട്ടോകൾ നേരിട്ട് Gemini-ലേക്ക് അയച്ച് exposure, dynamic range, noise, color balance, portrait tone എന്നിവയ്ക്കുള്ള കൃത്യമായ tuning parameters എടുത്ത് ഈ ആപ്പിൽ തന്നെ പ്രോസസ്സ് ചെയ്യാം. Key നിങ്ങളുടെ ബ്രൗസറിൽ മാത്രമാണ് സൂക്ഷിക്കുന്നത്.
+    </p>
+    <div class="field">
+      <label for="apiKeyInput">Gemini API Key</label>
+      <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="modelSelect">Gemini Model</label>
+      <select id="modelSelect">
+        <option value="gemini-2.5-flash">gemini-2.5-flash (Fast &amp; Recommended)</option>
+        <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+        <option value="gemini-1.5-pro">gemini-1.5-pro (Detailed Analysis)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="styleSelect">Default AI Enhancement Style</label>
+      <select id="styleSelect">
+        <option value="Auto Pro">Auto Pro (Natural + Dynamic Range)</option>
+        <option value="Night Low Light">Night Clean (Shadow Lift &amp; Warmth)</option>
+        <option value="Portrait Glow">Portrait Glow (Soft Skin + Bokeh)</option>
+        <option value="HDR Landscape">HDR Landscape (Crisp Sky &amp; Greens)</option>
+        <option value="Cinematic Film">Cinematic Film (Moody Contrast)</option>
+      </select>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button id="clearApiKeyBtn" class="secondary-btn" type="button">Clear Key</button>
+      <button id="saveApiKeyBtn" class="gemini-btn" type="button" style="padding:9px 16px;">Save &amp; Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- A50 SPECS MODAL -->
+<div class="modal-backdrop" id="specsModal">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>Samsung Galaxy A50 Camera Guide</h3>
+      <button id="closeSpecsModal" class="icon-btn" type="button">✕</button>
+    </div>
+    <table class="spec-table">
+      <thead><tr><th>Lens</th><th>Specs</th><th>ഈ ആപ്പിൽ</th></tr></thead>
+      <tbody>
+        <tr><td>Main (1×)</td><td>25 MP · f/1.7 · 26mm (PDAF)</td><td>Sharp low-light &amp; Pro manual curve</td></tr>
+        <tr><td>Ultra-Wide (0.5×)</td><td>8 MP · f/2.2 · 13mm</td><td>Wide FOV + UW distortion fix</td></tr>
+        <tr><td>Depth</td><td>5 MP · f/2.2</td><td>Bokeh depth simulation slider</td></tr>
+        <tr><td>Front</td><td>25 MP · f/2.0</td><td>Selfie mirror + portrait glow</td></tr>
+      </tbody>
+    </table>
+    <p style="margin:0; font-size:12px; color:var(--muted); line-height:1.55;">
+      <strong>ശ്രദ്ധിക്കുക:</strong> Galaxy A50-യിൽ Samsung firmware മൂന്നാം കക്ഷി (3rd-party) ആപ്പുകൾക്കുള്ള <strong>Camera2 API</strong> പരിമിതപ്പെടുത്തിയിട്ടുണ്ട് (JPEG-only output, 5MP depth sensor-ലേക്ക് നേരിട്ടുള്ള raw access ഇല്ല). ഈ വെബ് ആപ്പ് ഫോണിന്റെ ബ്രൗസറിൽ (<code>Live</code> ബട്ടൺ വഴി) തുറന്ന് ടെസ്റ്റ് ചെയ്യാം; കൂടുതൽ ഹാർഡ്‌വെയർ കൺട്രോൾ വേണമെങ്കിൽ <code>CameraX</code> / <code>Camera2</code> അടിസ്ഥാനമാക്കിയുള്ള native Android Kotlin പ്രോജക്റ്റ് ഉണ്ടാക്കാൻ സാധിക്കും.
+    </p>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  const LENSES = {
+    ultrawide: { label: "0.5× Ultra-Wide · 8MP f/2.2 · 13mm", short: "A50 UW 8MP", aperture: "f/2.2", focal: "13mm", zoom: 0.78, tint: [0, 2, -2], bokeh: 0 },
+    main:      { label: "1× Main · 25MP f/1.7 · 26mm",       short: "A50 Main 25MP", aperture: "f/1.7", focal: "26mm", zoom: 1.0,  tint: [0, 0, 0], bokeh: 0 },
+    bokeh:     { label: "Portrait · 25MP + 5MP f/2.2 Depth",  short: "A50 Bokeh 5MP", aperture: "f/2.2", focal: "26mm", zoom: 1.18, tint: [3, 0, -1], bokeh: 55 },
+    front:     { label: "Front Selfie · 25MP f/2.0",          short: "A50 Front 25MP", aperture: "f/2.0", focal: "25mm", zoom: 1.0, tint: [2, 1, -1], bokeh: 18 }
+  };
+
+  const SHUTTERS = ["1/4000s","1/2000s","1/1000s","1/500s","1/250s","1/125s","1/60s","1/30s","1/15s","1/10s","1/4s"];
+
+  const FILTER_PRESETS = {
+    original:   { exposure:0,  contrast:0,  highlights:0,  shadows:0,  saturation:0,   warmth:0,  sharpness:0,  vignette:0 },
+    vivid:      { exposure:6,  contrast:18, highlights:-6, shadows:10, saturation:34,  warmth:4,  sharpness:22, vignette:8 },
+    golden:     { exposure:8,  contrast:12, highlights:6,  shadows:12, saturation:18,  warmth:28, sharpness:12, vignette:14 },
+    cinematic:  { exposure:-4, contrast:22, highlights:-14,shadows:8,  saturation:-12, warmth:-10,sharpness:18, vignette:32 },
+    portrait:   { exposure:10, contrast:6,  highlights:-8, shadows:16, saturation:8,   warmth:12, sharpness:10, vignette:18 },
+    nightclean: { exposure:18, contrast:14, highlights:-12,shadows:28, saturation:12,  warmth:8,  sharpness:15, vignette:12 },
+    fuji:       { exposure:4,  contrast:10, highlights:-10,shadows:14, saturation:-6,  warmth:10, sharpness:16, vignette:20 },
+    noir:       { exposure:2,  contrast:32, highlights:-6, shadows:6,  saturation:-100,warmth:0,  sharpness:26, vignette:28 }
+  };
+
+  const state = {
+    lens: "main",
+    iso: 100,
+    shutterIdx: 5,
+    ev: 0,
+    wb: 5500,
+    bokeh: 0,
+    hdr: true,
+    grid: true,
+    uwFix: false,
+    nightScene: false,
+    timerSec: 0,
+    autoAi: true,
+    aiStyle: "Auto Pro",
+    apiKey: "",
+    model: "gemini-2.5-flash",
+    liveStream: null,
+    usingLive: false,
+    gallery: [],
+    currentOriginal: null, // HTMLImageElement / Canvas dataURL
+    currentMeta: { lens: "A50 Main 25MP", aperture: "f/1.7", iso: 100, shutter: "1/125s", ev: 0 },
+    adj: { exposure:0, contrast:0, highlights:0, shadows:0, saturation:0, warmth:0, sharpness:0, bokeh:0, vignette:0 },
+    activeFilter: "original",
+    rotation: 0,
+    flipH: false,
+    ratio: "orig",
+    compareMode: false,
+    comparePos: 0.5,
+    sampleCanvas: null,
+    rafId: null
+  };
+
+  // Safe localStorage
+  try {
+    state.apiKey = localStorage.getItem("a50_gemini_key") || "";
+    state.model = localStorage.getItem("a50_gemini_model") || "gemini-2.5-flash";
+    state.aiStyle = localStorage.getItem("a50_gemini_style") || "Auto Pro";
+  } catch (e) {}
+
+  const $ = (id) => document.getElementById(id);
+  const toastEl = $("toast");
+  let toastTimer = null;
+  function toast(msg, ms = 2600) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
+  }
+
+  function updateAiBadge() {
+    const btn = $("openAiModalBtn");
+    const txt = $("aiBadgeText");
+    if (state.apiKey.trim()) {
+      btn.classList.add("connected");
+      txt.textContent = "Gemini Connected";
+      $("aiModeHint").textContent = "Connected: " + state.model + " (യഥാർത്ഥ Gemini API വഴി Image Analysis & Pro Processing)";
+    } else {
+      btn.classList.remove("connected");
+      txt.textContent = "Gemini Setup";
+      $("aiModeHint").textContent = "API Key ചേർത്താൽ യഥാർത്ഥ Gemini വിശകലനം; ഇല്ലെങ്കിൽ Local Auto-Enhance പ്രവർത്തിക്കും.";
+    }
+  }
+
+  // Generate realistic procedural demo viewfinder scene (Kerala sunset backwaters vibe)
+  function createDemoScene(night = false) {
+    const c = document.createElement("canvas");
+    c.width = 960; c.height = 720;
+    const ctx = c.getContext("2d");
+
+    // Sky
+    const sky = ctx.createLinearGradient(0, 0, 0, 420);
+    if (night) {
+      sky.addColorStop(0, "#081021");
+      sky.addColorStop(0.55, "#152544");
+      sky.addColorStop(1, "#2a3554");
+    } else {
+      sky.addColorStop(0, "#2b3b74");
+      sky.addColorStop(0.38, "#7e5a8e");
+      sky.addColorStop(0.72, "#e1845d");
+      sky.addColorStop(1, "#f7c978");
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 960, 420);
+
+    // Sun / Moon
+    const sx = 610, sy = night ? 130 : 285;
+    const sunGrad = ctx.createRadialGradient(sx, sy, 8, sx, sy, night ? 90 : 180);
+    if (night) {
+      sunGrad.addColorStop(0, "rgba(240,246,255,0.95)");
+      sunGrad.addColorStop(0.22, "rgba(180,205,255,0.45)");
+      sunGrad.addColorStop(1, "rgba(180,205,255,0)");
+    } else {
+      sunGrad.addColorStop(0, "rgba(255,250,220,1)");
+      sunGrad.addColorStop(0.22, "rgba(255,205,112,0.75)");
+      sunGrad.addColorStop(1, "rgba(255,130,70,0)");
+    }
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, 960, 420);
+
+    // Stars at night
+    if (night) {
+      for (let i = 0; i < 65; i++) {
+        ctx.fillStyle = "rgba(255,255,255," + (0.35 + (i % 5) * 0.14) + ")";
+        ctx.beginPath();
+        ctx.arc((i * 137) % 960, (i * 59) % 260, (i % 3 === 0 ? 1.8 : 1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Distant hills
+    ctx.fillStyle = night ? "#0d172a" : "#3a3552";
+    ctx.beginPath(); ctx.moveTo(0, 420);
+    for (let x = 0; x <= 960; x += 40) {
+      ctx.lineTo(x, 355 + Math.sin(x * 0.008) * 28 + Math.cos(x * 0.02) * 10);
+    }
+    ctx.lineTo(960, 420); ctx.closePath(); ctx.fill();
+
+    // Water reflection
+    const wat = ctx.createLinearGradient(0, 420, 0, 720);
+    if (night) {
+      wat.addColorStop(0, "#15233d");
+      wat.addColorStop(1, "#070c16");
+    } else {
+      wat.addColorStop(0, "#c87455");
+      wat.addColorStop(0.35, "#6b4764");
+      wat.addColorStop(1, "#1e2740");
+    }
+    ctx.fillStyle = wat;
+    ctx.fillRect(0, 420, 960, 300);
+
+    // Ripples
+    for (let y = 432; y < 710; y += 9) {
+      const w = 130 + (y - 420) * 0.9;
+      ctx.fillStyle = night ? "rgba(180,210,255,0.12)" : "rgba(255,214,140,0.22)";
+      ctx.fillRect(sx - w * 0.5 + Math.sin(y) * 18, y, w * 0.72, 2.4);
+    }
+
+    // Foreground coconut palms (silhouette)
+    function drawPalm(bx, by, h, lean) {
+      ctx.strokeStyle = night ? "#060b14" : "#181523";
+      ctx.lineWidth = 14;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      const tx = bx + lean, ty = by - h;
+      ctx.quadraticCurveTo(bx + lean * 0.25, by - h * 0.55, tx, ty);
+      ctx.stroke();
+
+      ctx.lineWidth = 4;
+      const angles = [-2.6, -2.0, -1.2, -0.5, 0.2, 0.8];
+      angles.forEach((a) => {
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        const fx = tx + Math.cos(a) * 115;
+        const fy = ty + Math.sin(a) * 65 + 42;
+        ctx.quadraticCurveTo(tx + Math.cos(a) * 65, ty + Math.sin(a) * 20 - 15, fx, fy);
+        ctx.stroke();
+      });
+    }
+    drawPalm(145, 595, 315, 78);
+    drawPalm(825, 620, 265, -62);
+
+    // Small boat silhouette for subject focus
+    ctx.fillStyle = night ? "#090d16" : "#1a1726";
+    ctx.beginPath();
+    ctx.moveTo(395, 535);
+    ctx.quadraticCurveTo(465, 562, 545, 535);
+    ctx.lineTo(525, 558);
+    ctx.quadraticCurveTo(465, 578, 412, 558);
+    ctx.closePath();
+    ctx.fill();
+
+    // Warm lantern dot on boat
+    const lg = ctx.createRadialGradient(470, 520, 2, 470, 520, 26);
+    lg.addColorStop(0, "#ffe89e");
+    lg.addColorStop(1, "rgba(255,190,80,0)");
+    ctx.fillStyle = lg;
+    ctx.beginPath(); ctx.arc(470, 520, 26, 0, Math.PI * 2); ctx.fill();
+
+    return c;
+  }
+
+  // Shutter click sound (Web Audio)
+  function playShutterSound() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(980, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + 0.06);
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.075);
+    } catch (e) {}
+  }
+
+  function updateHistogram(ctx, w, h) {
+    const hc = $("histCanvas");
+    const hctx = hc.getContext("2d");
+    hctx.clearRect(0, 0, hc.width, hc.height);
+    try {
+      const sample = ctx.getImageData(0, 0, w, h).data;
+      const bins = new Uint32Array(32);
+      const step = 4 * 24;
+      for (let i = 0; i < sample.length; i += step) {
+        const l = Math.min(31, Math.floor((sample[i] * 0.299 + sample[i+1] * 0.587 + sample[i+2] * 0.114) / 8));
+        bins[l]++;
+      }
+      let max = 1;
+      for (let i = 0; i < 32; i++) if (bins[i] > max) max = bins[i];
+      hctx.fillStyle = "rgba(245,185,66,0.85)";
+      const bw = hc.width / 32;
+      for (let i = 0; i < 32; i++) {
+        const bh = (bins[i] / max) * (hc.height - 6);
+        hctx.fillRect(i * bw, hc.height - bh - 2, bw - 0.5, bh);
+      }
+    } catch (e) {}
+  }
+
+  function getLiveFilterString() {
+    const evBoost = 1 + state.ev * 0.28 + ((state.iso - 100) / 1600) * 0.24 + (state.shutterIdx - 5) * 0.03;
+    const hdrContrast = state.hdr ? 1.09 : 1.0;
+    const wbWarm = (state.wb - 5500) / 2000;
+    const sepia = wbWarm > 0 ? wbWarm * 0.22 : 0;
+    const hue = wbWarm < 0 ? wbWarm * 14 : 0;
+    const sat = state.hdr ? 1.15 : 1.0;
+    return `brightness(${Math.max(0.35, evBoost).toFixed(2)}) contrast(${hdrContrast.toFixed(2)}) saturate(${sat.toFixed(2)}) sepia(${sepia.toFixed(2)}) hue-rotate(${hue.toFixed(1)}deg)`;
+  }
+
+  let frameCounter = 0;
+  function renderViewfinder() {
+    const canvas = $("previewCanvas");
+    const ctx = canvas.getContext("2d");
+    const w = 640, h = 480;
+    if (canvas.width !== w) { canvas.width = w; canvas.height = h; }
+
+    const src = (state.usingLive && $("liveVideo").readyState >= 2) ? $("liveVideo") : state.sampleCanvas;
+    if (src) {
+      const lens = LENSES[state.lens];
+      ctx.save();
+      ctx.clearRect(0, 0, w, h);
+      ctx.filter = getLiveFilterString();
+
+      const scale = state.lens === "ultrawide" && state.uwFix ? 1.06 : (lens.zoom > 1 ? lens.zoom : 1.0);
+      const sw = src.videoWidth || src.width;
+      const sh = src.videoHeight || src.height;
+      const dw = w * scale, dh = h * scale;
+      const dx = (w - dw) / 2, dy = (h - dh) / 2;
+
+      if (state.lens === "front") {
+        ctx.translate(w, 0); ctx.scale(-1, 1);
+      }
+      ctx.drawImage(src, 0, 0, sw, sh, dx, dy, dw, dh);
+      ctx.restore();
+
+      // Simulated 5MP depth bokeh ring
+      const bokehVal = Math.max(state.bokeh, 0);
+      if (bokehVal > 2) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.68, bokehVal / 120);
+        const rad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.14, w * 0.5, h * 0.5, w * 0.62);
+        rad.addColorStop(0, "rgba(0,0,0,0)");
+        rad.addColorStop(1, "rgba(8,10,16,0.9)");
+        ctx.fillStyle = rad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+
+      if (frameCounter++ % 10 === 0) updateHistogram(ctx, w, h);
+    }
+    state.rafId = requestAnimationFrame(renderViewfinder);
+  }
+
+  // Camera Lens Switcher
+  document.querySelectorAll(".lens-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".lens-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.lens = btn.dataset.lens;
+      const info = LENSES[state.lens];
+      $("lensHudPill").textContent = info.label;
+      if (state.lens === "bokeh") {
+        state.bokeh = info.bokeh;
+        $("ctrlBokeh").value = info.bokeh;
+        $("valBokeh").textContent = info.bokeh + "%";
+      } else if (state.lens === "front") {
+        state.bokeh = info.bokeh;
+        $("ctrlBokeh").value = info.bokeh;
+        $("valBokeh").textContent = info.bokeh + "%";
+      }
+      if (state.usingLive) startLiveCamera(state.lens === "front" ? "user" : "environment");
+    });
+  });
+
+  // Live Camera Start
+  async function startLiveCamera(facing = "environment") {
+    try {
+      if (state.liveStream) state.liveStream.getTracks().forEach((t) => t.stop());
+      const constraints = {
+        video: {
+          facingMode: facing,
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        audio: false
+      };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      state.liveStream = stream;
+      state.usingLive = true;
+      $("liveVideo").srcObject = stream;
+      await $("liveVideo").play();
+      $("camSourcePill").textContent = facing === "user" ? "Live Front Camera" : "Live Rear Camera";
+      toast("Live camera চালু/ആക്റ്റീവ് ആയി!");
+    } catch (err) {
+      state.usingLive = false;
+      $("camSourcePill").textContent = "Demo Scene (No Camera Permission)";
+      toast("Camera ആക്‌സസ് ലഭിച്ചില്ല — Demo / Upload മോഡ് ഉപയോഗിക്കാം.");
+    }
+  }
+  $("startLiveCamBtn").addEventListener("click", () => {
+    if (state.usingLive) {
+      if (state.liveStream) state.liveStream.getTracks().forEach((t) => t.stop());
+      state.usingLive = false;
+      $("camSourcePill").textContent = "Demo Scene (Live Camera Off)";
+      toast("Demo viewfinder മോഡിലേക്ക് മാറി.");
+    } else {
+      startLiveCamera(state.lens === "front" ? "user" : "environment");
+    }
+  });
+
+  // Tap to focus ring
+  $("viewfinder").addEventListener("click", (e) => {
+    if (e.target.closest(".lens-bar")) return;
+    const rect = $("viewfinder").getBoundingClientRect();
+    const ring = $("focusRing");
+    ring.style.left = (e.clientX - rect.left) + "px";
+    ring.style.top = (e.clientY - rect.top) + "px";
+    ring.classList.remove("show");
+    void ring.offsetWidth;
+    ring.classList.add("show");
+    setTimeout(() => ring.classList.remove("show"), 950);
+  });
+
+  // Pro Controls
+  $("ctrlIso").addEventListener("input", (e) => { state.iso = +e.target.value; $("valIso").textContent = state.iso; });
+  $("ctrlShutter").addEventListener("input", (e) => { state.shutterIdx = +e.target.value; $("valShutter").textContent = SHUTTERS[state.shutterIdx]; });
+  $("ctrlEv").addEventListener("input", (e) => { state.ev = +e.target.value; $("valEv").textContent = (state.ev > 0 ? "+" : "") + state.ev.toFixed(1) + " EV"; });
+  $("ctrlWb").addEventListener("input", (e) => { state.wb = +e.target.value; $("valWb").textContent = state.wb + "K"; });
+  $("ctrlBokeh").addEventListener("input", (e) => { state.bokeh = +e.target.value; $("valBokeh").textContent = state.bokeh + "%"; });
+
+  $("resetProBtn").addEventListener("click", () => {
+    state.iso = 100; state.shutterIdx = 5; state.ev = 0; state.wb = 5500; state.bokeh = 0;
+    $("ctrlIso").value = 100; $("valIso").textContent = "100";
+    $("ctrlShutter").value = 5; $("valShutter").textContent = "1/125s";
+    $("ctrlEv").value = 0; $("valEv").textContent = "0.0 EV";
+    $("ctrlWb").value = 5500; $("valWb").textContent = "5500K";
+    $("ctrlBokeh").value = 0; $("valBokeh").textContent = "0%";
+    toast("Pro controls reset ചെയ്തു.");
+  });
+
+  $("hdrChip").addEventListener("click", function() { state.hdr = !state.hdr; this.classList.toggle("active", state.hdr); });
+  $("gridChip").addEventListener("click", function() { state.grid = !state.grid; this.classList.toggle("active", state.grid); $("gridOverlay").classList.toggle("show", state.grid); });
+  $("uwFixChip").addEventListener("click", function() { state.uwFix = !state.uwFix; this.classList.toggle("active", state.uwFix); });
+  $("sceneNightBtn").addEventListener("click", function() {
+    state.nightScene = !state.nightScene;
+    this.classList.toggle("active", state.nightScene);
+    state.sampleCanvas = createDemoScene(state.nightScene);
+  });
+
+  $("timerToggleBtn").addEventListener("click", () => {
+    state.timerSec = state.timerSec === 0 ? 3 : (state.timerSec === 3 ? 10 : 0);
+    $("timerLabel").textContent = state.timerSec === 0 ? "Off" : state.timerSec + "s";
+  });
+  $("autoAiToggleBtn").addEventListener("click", function() {
+    state.autoAi = !state.autoAi;
+    this.classList.toggle("active", state.autoAi);
+    $("autoAiLabel").textContent = state.autoAi ? "Auto AI" : "Raw";
+  });
+  document.querySelectorAll("#camAiStyles .chip").forEach((c) => {
+    c.addEventListener("click", () => {
+      document.querySelectorAll("#camAiStyles .chip").forEach((x) => x.classList.remove("active"));
+      c.classList.add("active");
+      state.aiStyle = c.dataset.style;
+    });
+  });
+
+  // Tab switching
+  function switchTab(name) {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
+    if (name === "editor") renderEditor();
+    if (name === "gallery") renderGallery();
+  }
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+
+  // Capture photo
+  async function captureNow() {
+    $("flashOverlay").classList.add("pop");
+    playShutterSound();
+    setTimeout(() => $("flashOverlay").classList.remove("pop"), 140);
+
+    const out = document.createElement("canvas");
+    out.width = 1280; out.height = 960;
+    const ctx = out.getContext("2d");
+    const src = (state.usingLive && $("liveVideo").readyState >= 2) ? $("liveVideo") : state.sampleCanvas;
+    const lens = LENSES[state.lens];
+    const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
+    const scale = state.lens === "ultrawide" && state.uwFix ? 1.06 : (lens.zoom > 1 ? lens.zoom : 1.0);
+    const dw = out.width * scale, dh = out.height * scale;
+    const dx = (out.width - dw) / 2, dy = (out.height - dh) / 2;
+
+    ctx.filter = getLiveFilterString();
+    if (state.lens === "front") { ctx.translate(out.width, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(src, 0, 0, sw, sh, dx, dy, dw, dh);
+    const dataUrl = out.toDataURL("image/jpeg", 0.94);
+
+    const meta = {
+      lens: lens.short,
+      aperture: lens.aperture,
+      iso: state.iso,
+      shutter: SHUTTERS[state.shutterIdx],
+      ev: state.ev,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    };
+    await loadIntoEditor(dataUrl, meta, state.bokeh);
+    addToGallery(dataUrl, meta, state.autoAi ? state.aiStyle : "Original");
+    switchTab("editor");
+    if (state.autoAi) runGeminiProcess();
+  }
+
+  $("shutterBtn").addEventListener("click", () => {
+    if (state.timerSec === 0) { captureNow(); return; }
+    let rem = state.timerSec;
+    const ov = $("timerOverlay");
+    ov.textContent = rem; ov.classList.add("show");
+    const iv = setInterval(() => {
+      rem--;
+      if (rem <= 0) { clearInterval(iv); ov.classList.remove("show"); captureNow(); }
+      else ov.textContent = rem;
+    }, 1000);
+  });
+
+  // Upload image handler
+  function handleFileUpload(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      const meta = { lens: "Uploaded Photo", aperture: "A50 Lab", iso: 100, shutter: "Auto", ev: 0, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
+      await loadIntoEditor(ev.target.result, meta, 0);
+      addToGallery(ev.target.result, meta, "Uploaded");
+      switchTab("editor");
+      toast("ഫോട്ടോ എഡിറ്ററിൽ ലോഡ് ചെയ്തു!");
+    };
+    reader.readAsDataURL(file);
+  }
+  $("uploadInput").addEventListener("change", (e) => handleFileUpload(e.target.files[0]));
+  $("galUploadInput").addEventListener("change", (e) => handleFileUpload(e.target.files[0]));
+  $("openLastBtn").addEventListener("click", () => {
+    if (state.gallery.length) {
+      const item = state.gallery[0];
+      loadIntoEditor(item.dataUrl, item.meta, 0).then(() => switchTab("editor"));
+    } else switchTab("gallery");
+  });
+
+  function addToGallery(dataUrl, meta, tag) {
+    const id = "p_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+    state.gallery.unshift({ id, dataUrl, meta, tag });
+    $("galCount").textContent = state.gallery.length;
+    $("openLastBtn").innerHTML = `<img src="${dataUrl}" alt="Last capture" />`;
+  }
+
+  function loadIntoEditor(dataUrl, meta, initBokeh = 0) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        state.currentOriginal = img;
+        state.currentMeta = meta;
+        state.rotation = 0; state.flipH = false; state.ratio = "orig";
+        state.adj = { exposure:0, contrast:0, highlights:0, shadows:0, saturation:0, warmth:0, sharpness:0, bokeh:initBokeh, vignette:0 };
+        state.activeFilter = "original";
+        syncEditorControls();
+        $("exifLine").innerHTML = `<span>${meta.lens}</span><span>${meta.aperture}</span><span>ISO ${meta.iso}</span><span>${meta.shutter}</span>`;
+        $("aiNoteBox").style.display = "none";
+        renderEditor();
+        resolve();
+      };
+      img.src = dataUrl;
+    });
+  }
+
+  function syncEditorControls() {
+    const map = { exposure:"evDisp", contrast:"coDisp", highlights:"hiDisp", shadows:"shDisp", saturation:"saDisp", warmth:"waDisp", sharpness:"spDisp", bokeh:"bkDisp", vignette:"vgDisp" };
+    Object.keys(map).forEach((k) => {
+      const inp = document.querySelector(`input[data-adj="${k}"]`);
+      if (inp) inp.value = state.adj[k];
+      $(map[k]).textContent = state.adj[k];
+    });
+    document.querySelectorAll(".preset-card").forEach((b) => b.classList.toggle("active", b.dataset.filter === state.activeFilter));
+    document.querySelectorAll("#aspectChips .chip").forEach((c) => c.classList.toggle("active", c.dataset.ratio === state.ratio));
+  }
+
+  function getCroppedDims(iw, ih) {
+    const ratios = { "1:1": 1, "4:3": 4/3, "16:9": 16/9, "9:16": 9/16 };
+    if (state.ratio === "orig" || !ratios[state.ratio]) return { sx:0, sy:0, sw:iw, sh:ih };
+    const target = ratios[state.ratio];
+    const curr = iw / ih;
+    if (curr > target) {
+      const sw = ih * target;
+      return { sx: (iw - sw)/2, sy: 0, sw, sh: ih };
+    } else {
+      const sh = iw / target;
+      return { sx: 0, sy: (ih - sh)/2, sw: iw, sh };
+    }
+  }
+
+  function renderEditor() {
+    if (!state.currentOriginal) return;
+    const img = state.currentOriginal;
+    const rot90 = (Math.abs(state.rotation) % 180) === 90;
+    const baseW = rot90 ? img.height : img.width;
+    const baseH = rot90 ? img.width : img.height;
+
+    const maxSide = 1280;
+    const k = Math.min(1, maxSide / Math.max(baseW, baseH));
+    const fullW = Math.round(baseW * k);
+    const fullH = Math.round(baseH * k);
+    const crop = getCroppedDims(fullW, fullH);
+
+    // Draw original transformed base
+    const tmp = document.createElement("canvas");
+    tmp.width = fullW; tmp.height = fullH;
+    const tctx = tmp.getContext("2d");
+    tctx.save();
+    tctx.translate(fullW / 2, fullH / 2);
+    tctx.rotate((state.rotation * Math.PI) / 180);
+    if (state.flipH) tctx.scale(-1, 1);
+    tctx.drawImage(img, -(img.width * k) / 2, -(img.height * k) / 2, img.width * k, img.height * k);
+    tctx.restore();
+
+    // Draw Before Canvas
+    const bc = $("beforeCanvas");
+    bc.width = Math.round(crop.sw); bc.height = Math.round(crop.sh);
+    bc.getContext("2d").drawImage(tmp, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, bc.width, bc.height);
+
+    // Draw After Canvas with real pixel-level processing
+    const ac = $("afterCanvas");
+    ac.width = bc.width; ac.height = bc.height;
+    const actx = ac.getContext("2d");
+    actx.drawImage(bc, 0, 0);
+
+    const a = state.adj;
+    const imgData = actx.getImageData(0, 0, ac.width, ac.height);
+    const d = imgData.data;
+
+    const expMul = Math.pow(2, a.exposure / 35);
+    const cFactor = (259 * (a.contrast * 1.45 + 255)) / (255 * (259 - a.contrast * 1.45));
+    const satMul = 1 + a.saturation / 100;
+    const warmShift = a.warmth * 0.72;
+    const hiShift = a.highlights * 0.55;
+    const shShift = a.shadows * 0.65;
+
+    for (let i = 0; i < d.length; i += 4) {
+      let r = d[i] * expMul;
+      let g = d[i+1] * expMul;
+      let b = d[i+2] * expMul;
+
+      // Shadows / Highlights curve
+      const luma = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+      const shMask = Math.pow(Math.max(0, 1 - luma), 2);
+      const hiMask = Math.pow(Math.max(0, luma), 2);
+      r += shShift * shMask + hiShift * hiMask;
+      g += shShift * shMask + hiShift * hiMask;
+      b += shShift * shMask + hiShift * hiMask;
+
+      // Warmth
+      r += warmShift;
+      b -= warmShift * 0.85;
+
+      // Contrast
+      r = cFactor * (r - 128) + 128;
+      g = cFactor * (g - 128) + 128;
+      b = cFactor * (b - 128) + 128;
+
+      // Saturation
+      const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+      r = gray + (r - gray) * satMul;
+      g = gray + (g - gray) * satMul;
+      b = gray + (b - gray) * satMul;
+
+      d[i]   = r < 0 ? 0 : r > 255 ? 255 : r;
+      d[i+1] = g < 0 ? 0 : g > 255 ? 255 : g;
+      d[i+2] = b < 0 ? 0 : b > 255 ? 255 : b;
+    }
+
+    // Subtle sharpness / clarity unsharp-style micro contrast
+    if (a.sharpness > 0) {
+      const amount = (a.sharpness / 100) * 0.35;
+      const w = ac.width;
+      const copy = new Uint8ClampedArray(d);
+      for (let y = 1; y < ac.height - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const idx = (y * w + x) * 4;
+          const l = (idx - 4), rt = (idx + 4), up = (idx - w*4), dn = (idx + w*4);
+          for (let c = 0; c < 3; c++) {
+            const avg = (copy[l+c] + copy[rt+c] + copy[up+c] + copy[dn+c]) * 0.25;
+            const v = copy[idx+c] + (copy[idx+c] - avg) * amount * 3.2;
+            d[idx+c] = v < 0 ? 0 : v > 255 ? 255 : v;
+          }
+        }
+      }
+    }
+    actx.putImageData(imgData, 0, 0);
+
+    // Portrait bokeh edge softness
+    if (a.bokeh > 0) {
+      const blurCanvas = document.createElement("canvas");
+      blurCanvas.width = ac.width; blurCanvas.height = ac.height;
+      const bctx = blurCanvas.getContext("2d");
+      bctx.filter = `blur(${(a.bokeh / 14).toFixed(1)}px)`;
+      bctx.drawImage(ac, 0, 0);
+      const mask = document.createElement("canvas");
+      mask.width = ac.width; mask.height = ac.height;
+      const mctx = mask.getContext("2d");
+      const rad = mctx.createRadialGradient(ac.width*0.5, ac.height*0.48, Math.min(ac.width,ac.height)*0.18, ac.width*0.5, ac.height*0.5, Math.max(ac.width,ac.height)*0.6);
+      rad.addColorStop(0, "rgba(0,0,0,0)");
+      rad.addColorStop(1, "rgba(0,0,0,1)");
+      mctx.fillStyle = rad;
+      mctx.fillRect(0, 0, mask.width, mask.height);
+      bctx.globalCompositeOperation = "destination-in";
+      bctx.drawImage(mask, 0, 0);
+      actx.drawImage(blurCanvas, 0, 0);
+    }
+
+    // Vignette
+    if (a.vignette > 0) {
+      const vgrad = actx.createRadialGradient(ac.width/2, ac.height/2, ac.width*0.26, ac.width/2, ac.height/2, Math.max(ac.width,ac.height)*0.68);
+      vgrad.addColorStop(0, "rgba(0,0,0,0)");
+      vgrad.addColorStop(1, `rgba(0,0,0,${(a.vignette / 135).toFixed(2)})`);
+      actx.fillStyle = vgrad;
+      actx.fillRect(0, 0, ac.width, ac.height);
+    }
+
+    updateCompareVisual();
+  }
+
+  function updateCompareVisual() {
+    const aw = $("afterWrap");
+    const div = $("compareDivider");
+    if (state.compareMode) {
+      const pct = Math.max(5, Math.min(95, state.comparePos * 100));
+      aw.style.clipPath = `inset(0 0 0 ${pct}%)`;
+      div.style.left = pct + "%";
+      div.style.display = "block";
+      $("beforeBadge").style.display = "block";
+      $("afterBadge").style.display = "block";
+    } else {
+      aw.style.clipPath = "none";
+      div.style.display = "none";
+      $("beforeBadge").style.display = "none";
+      $("afterBadge").style.display = "none";
+    }
+  }
+
+  // Drag compare slider
+  let draggingCompare = false;
+  $("compareStage").addEventListener("pointerdown", (e) => {
+    if (!state.compareMode) return;
+    draggingCompare = true;
+    const rect = $("compareStage").getBoundingClientRect();
+    state.comparePos = (e.clientX - rect.left) / rect.width;
+    updateCompareVisual();
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!draggingCompare) return;
+    const rect = $("compareStage").getBoundingClientRect();
+    state.comparePos = (e.clientX - rect.left) / rect.width;
+    updateCompareVisual();
+  });
+  window.addEventListener("pointerup", () => { draggingCompare = false; });
+
+  $("toggleCompareBtn").addEventListener("click", function() {
+    state.compareMode = !state.compareMode;
+    this.style.borderColor = state.compareMode ? "var(--accent)" : "";
+    updateCompareVisual();
+  });
+
+  // Editor adjustments
+  document.querySelectorAll('input[data-adj]').forEach((inp) => {
+    inp.addEventListener("input", (e) => {
+      const k = e.target.dataset.adj;
+      state.adj[k] = +e.target.value;
+      syncEditorControls();
+      renderEditor();
+    });
+  });
+
+  document.querySelectorAll(".ed-tab").forEach((t) => {
+    t.addEventListener("click", () => {
+      document.querySelectorAll(".ed-tab").forEach((x) => x.classList.remove("active"));
+      document.querySelectorAll(".ed-pane").forEach((x) => x.classList.remove("active"));
+      t.classList.add("active");
+      $("ed-" + t.dataset.ed).classList.add("active");
+    });
+  });
+
+  document.querySelectorAll(".preset-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const key = card.dataset.filter;
+      state.activeFilter = key;
+      Object.assign(state.adj, FILTER_PRESETS[key], { bokeh: state.adj.bokeh });
+      syncEditorControls();
+      renderEditor();
+    });
+  });
+
+  $("rotLeftBtn").addEventListener("click", () => { state.rotation = (state.rotation - 90) % 360; renderEditor(); });
+  $("rotRightBtn").addEventListener("click", () => { state.rotation = (state.rotation + 90) % 360; renderEditor(); });
+  $("flipHBtn").addEventListener("click", () => { state.flipH = !state.flipH; renderEditor(); });
+  document.querySelectorAll("#aspectChips .chip").forEach((c) => {
+    c.addEventListener("click", () => {
+      state.ratio = c.dataset.ratio;
+      syncEditorControls();
+      renderEditor();
+    });
+  });
+  $("edResetBtn").addEventListener("click", () => {
+    state.adj = { exposure:0, contrast:0, highlights:0, shadows:0, saturation:0, warmth:0, sharpness:0, bokeh:0, vignette:0 };
+    state.activeFilter = "original";
+    state.rotation = 0; state.flipH = false; state.ratio = "orig";
+    syncEditorControls(); renderEditor();
+    $("aiNoteBox").style.display = "none";
+  });
+
+  $("saveToGalBtn").addEventListener("click", () => {
+    const url = $("afterCanvas").toDataURL("image/jpeg", 0.94);
+    addToGallery(url, { ...state.currentMeta }, "Edited");
+    toast("ഗാലറിയിൽ പുതിയ കോപ്പി സേവ് ചെയ്തു!");
+  });
+
+  $("downloadBtn").addEventListener("click", () => {
+    const url = $("afterCanvas").toDataURL("image/jpeg", 0.95);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "GalaxyA50_ProAI_" + Date.now() + ".jpg";
+    document.body.appendChild(a); a.click(); a.remove();
+    toast("High-quality JPEG ഡൗൺലോഡ് ചെയ്തു!");
+  });
+
+  // Smart Local Auto-Enhance (histogram based when Gemini API key is not set)
+  function computeLocalAutoEnhance() {
+    const bc = $("beforeCanvas");
+    const ctx = bc.getContext("2d");
+    const data = ctx.getImageData(0, 0, bc.width, bc.height).data;
+    let sumL = 0, cnt = 0, sumR = 0, sumB = 0;
+    for (let i = 0; i < data.length; i += 64) {
+      sumR += data[i]; sumB += data[i+2];
+      sumL += 0.299*data[i] + 0.587*data[i+1] + 0.114*data[i+2];
+      cnt++;
+    }
+    const avgL = sumL / Math.max(1, cnt);
+    const exposure = Math.round(Math.max(-18, Math.min(24, (126 - avgL) * 0.32)));
+    const warmth = Math.round(Math.max(-18, Math.min(22, ((sumB - sumR) * 0.18) + (state.aiStyle === "Night Low Light" ? 8 : 2))));
+    const styleBoost = {
+      "Auto Pro": { contrast: 14, shadows: 14, highlights: -8, saturation: 16, sharpness: 24, vignette: 10 },
+      "Night Low Light": { contrast: 16, shadows: 28, highlights: -10, saturation: 12, sharpness: 18, vignette: 12 },
+      "Portrait Glow": { contrast: 8, shadows: 16, highlights: -8, saturation: 10, sharpness: 12, vignette: 16 },
+      "HDR Landscape": { contrast: 20, shadows: 18, highlights: -16, saturation: 24, sharpness: 30, vignette: 8 },
+      "Cinematic Film": { contrast: 22, shadows: 10, highlights: -14, saturation: -10, sharpness: 20, vignette: 30 }
+    }[state.aiStyle] || { contrast: 14, shadows: 14, highlights: -8, saturation: 16, sharpness: 24, vignette: 10 };
+
+    return {
+      ...styleBoost,
+      exposure,
+      warmth,
+      bokeh: state.aiStyle === "Portrait Glow" ? Math.max(state.adj.bokeh, 38) : state.adj.bokeh,
+      summaryMl: `Local Auto-Enhance (${state.aiStyle}): ശരാശരി ബ്രൈറ്റ്നസ് ${Math.round(avgL)}/255 അടിസ്ഥാനമാക്കി Exposure (${exposure >= 0 ? "+"+exposure : exposure}), Shadow lift (+${styleBoost.shadows}), Sharpness (+${styleBoost.sharpness}) എന്നിവ പ്രയോഗിച്ചു. യഥാർത്ഥ Gemini AI വിശകലനത്തിന് മുകളിലെ "Gemini Setup" ബട്ടണിൽ API key ചേർക്കുക.`
+    };
+  }
+
+  // Real Gemini API Processing
+  async function runGeminiProcess() {
+    const btn = $("runGeminiBtn");
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> <span>${state.apiKey ? "Gemini AI Analyzing..." : "Auto-Enhancing..."}</span>`;
+
+    try {
+      let result = null;
+      if (state.apiKey.trim()) {
+        // Compress thumbnail to send efficiently to Gemini
+        const sendC = document.createElement("canvas");
+        const bc = $("beforeCanvas");
+        const sc = Math.min(1, 640 / Math.max(bc.width, bc.height));
+        sendC.width = Math.round(bc.width * sc);
+        sendC.height = Math.round(bc.height * sc);
+        sendC.getContext("2d").drawImage(bc, 0, 0, sendC.width, sendC.height);
+        const b64 = sendC.toDataURL("image/jpeg", 0.8).split(",")[1];
+
+        const prompt = `You are a professional mobile photography colorist tuning a Samsung Galaxy A50 photo (${state.currentMeta.lens}, ${state.currentMeta.aperture}) for style: "${state.aiStyle}". Analyze exposure, shadows, highlights, white balance, noise, sharpness, and subject. Return ONLY valid JSON (no markdown) with integer fields:
+{"exposure":-30..30,"contrast":-25..35,"highlights":-35..25,"shadows":-20..35,"saturation":-40..40,"warmth":-30..30,"sharpness":0..60,"vignette":0..45,"bokeh":0..60,"summaryMl":"short 1-2 sentence explanation in Malayalam of what was improved"}`;
+
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey.trim())}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: "image/jpeg", data: b64 } }
+              ]
+            }],
+            generationConfig: { temperature: 0.25, responseMimeType: "application/json" }
+          })
+        });
+        if (!resp.ok) throw new Error("API " + resp.status);
+        const json = await resp.json();
+        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
+        result = parsed;
+      } else {
+        await new Promise((r) => setTimeout(r, 420));
+        result = computeLocalAutoEnhance();
+      }
+
+      ["exposure","contrast","highlights","shadows","saturation","warmth","sharpness","vignette","bokeh"].forEach((k) => {
+        if (typeof result[k] === "number" && !Number.isNaN(result[k])) {
+          state.adj[k] = Math.round(result[k]);
+        }
+      });
+      syncEditorControls();
+      renderEditor();
+
+      // Enable before/after split automatically so user sees AI result
+      state.compareMode = true;
+      state.comparePos = 0.5;
+      updateCompareVisual();
+      $("toggleCompareBtn").style.borderColor = "var(--accent)";
+
+      $("aiNoteBox").style.display = "block";
+      $("aiNoteBox").innerHTML = `<strong>${state.apiKey.trim() ? "✨ Gemini AI Output (" + state.model + ")" : "⚡ Smart Local Auto-Enhance"}:</strong> ${result.summaryMl || "ചിത്രത്തിന്റെ lighting, contrast, sharpness എന്നിവ മികച്ചതാക്കിയിട്ടുണ്ട്."}`;
+      toast(state.apiKey.trim() ? "Gemini AI പ്രോസസ്സിംഗ് പൂർത്തിയായി!" : "Local Auto-Enhance പ്രയോഗിച്ചു!");
+    } catch (err) {
+      const fb = computeLocalAutoEnhance();
+      ["exposure","contrast","highlights","shadows","saturation","warmth","sharpness","vignette","bokeh"].forEach((k) => { state.adj[k] = fb[k]; });
+      syncEditorControls(); renderEditor();
+      $("aiNoteBox").style.display = "block";
+      $("aiNoteBox").innerHTML = `<strong>⚠️ Gemini API Error (${err.message}):</strong> Local Auto-Enhance ഉപയോഗിച്ചു. API Key / Network / Model ശരിയാണെന്ന് ഉറപ്പാക്കുക.`;
+      toast("API ബന്ധിപ്പിക്കാനായില്ല — Local fallback പ്രയോഗിച്ചു.");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<span>✨ Gemini AI വഴി Process ചെയ്യുക</span>`;
+    }
+  }
+  $("runGeminiBtn").addEventListener("click", runGeminiProcess);
+
+  // Gallery render
+  function renderGallery() {
+    const grid = $("galleryGrid");
+    if (!state.gallery.length) {
+      grid.innerHTML = `<div style="color:var(--muted); font-size:13px; padding:18px;">ഇതുവരെ ഫോട്ടോകളൊന്നുമില്ല. ക്യാമറ ടാബിൽ നിന്ന് capture ചെയ്യൂ അല്ലെങ്കിൽ upload ചെയ്യൂ.</div>`;
+      return;
+    }
+    grid.innerHTML = state.gallery.map((item) => `
+      <div class="gal-card">
+        <img src="${item.dataUrl}" alt="${item.meta.lens}" />
+        <div class="gal-meta">
+          <div style="font-weight:700;">${item.meta.lens}</div>
+          <div style="color:var(--muted);">${item.tag} · ISO ${item.meta.iso} · ${item.meta.time || ""}</div>
+          <div class="gal-actions">
+            <button data-act="edit" data-id="${item.id}" type="button">Edit / AI</button>
+            <button data-act="dl" data-id="${item.id}" type="button">Save</button>
+            <button data-act="del" data-id="${item.id}" type="button" style="color:#fca5a5;">✕</button>
+          </div>
+        </div>
+      </div>
+    `).join("");
+
+    grid.querySelectorAll("button[data-act]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = state.gallery.find((g) => g.id === btn.dataset.id);
+        if (!item) return;
+        if (btn.dataset.act === "edit") {
+          loadIntoEditor(item.dataUrl, item.meta, 0).then(() => switchTab("editor"));
+        } else if (btn.dataset.act === "dl") {
+          const a = document.createElement("a");
+          a.href = item.dataUrl; a.download = "A50_" + item.id + ".jpg";
+          document.body.appendChild(a); a.click(); a.remove();
+        } else if (btn.dataset.act === "del") {
+          state.gallery = state.gallery.filter((g) => g.id !== item.id);
+          $("galCount").textContent = state.gallery.length;
+          renderGallery();
+        }
+      });
+    });
+  }
+
+  // Modals
+  $("openAiModalBtn").addEventListener("click", () => {
+    $("apiKeyInput").value = state.apiKey;
+    $("modelSelect").value = state.model;
+    $("styleSelect").value = state.aiStyle;
+    $("aiModal").classList.add("show");
+  });
+  $("closeAiModal").addEventListener("click", () => $("aiModal").classList.remove("show"));
+  $("saveApiKeyBtn").addEventListener("click", () => {
+    state.apiKey = $("apiKeyInput").value.trim();
+    state.model = $("modelSelect").value;
+    state.aiStyle = $("styleSelect").value;
+    try {
+      localStorage.setItem("a50_gemini_key", state.apiKey);
+      localStorage.setItem("a50_gemini_model", state.model);
+      localStorage.setItem("a50_gemini_style", state.aiStyle);
+    } catch (e) {}
+    updateAiBadge();
+    $("aiModal").classList.remove("show");
+    toast(state.apiKey ? "Gemini API Key കണക്ട് ചെയ്തു!" : "Local Auto-Enhance മോഡ് ആക്റ്റീവ് ആണ്.");
+  });
+  $("clearApiKeyBtn").addEventListener("click", () => {
+    state.apiKey = "";
+    $("apiKeyInput").value = "";
+    try { localStorage.removeItem("a50_gemini_key"); } catch (e) {}
+    updateAiBadge();
+    toast("API Key മാറ്റി.");
+  });
+
+  $("openSpecsBtn").addEventListener("click", () => $("specsModal").classList.add("show"));
+  $("closeSpecsModal").addEventListener("click", () => $("specsModal").classList.remove("show"));
+  document.querySelectorAll(".modal-backdrop").forEach((m) => {
+    m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("show"); });
+  });
+
+  // Init
+  state.sampleCanvas = createDemoScene(false);
+  updateAiBadge();
+  renderViewfinder();
+  const initialUrl = state.sampleCanvas.toDataURL("image/jpeg", 0.92);
+  loadIntoEditor(initialUrl, { lens: "A50 Main 25MP", aperture: "f/1.7", iso: 100, shutter: "1/125s", ev: 0, time: "Demo" }, 0);
+})();
+</script>
+</body>
+</html>
